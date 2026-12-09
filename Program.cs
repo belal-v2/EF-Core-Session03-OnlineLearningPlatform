@@ -83,8 +83,8 @@ namespace OnlineLearningPlatform
             await UnenrollStudentAsync(dbContext, studentId: 1, courseId: 2);
 
             Console.WriteLine("\n=== 13. Delete Category (Unsafe vs Safe) ===");
-            await DeleteCategoryUnsafeAsync(dbContext, categoryId: 1);
-            await DeleteCategorySafeAsync(dbContext, categoryId: 1);
+            await DeleteCategoryUnsafeAsync(categoryId: 5);
+            await DeleteCategorySafeAsync(dbContext, categoryId: 5);
 
             Console.WriteLine("\n=== 14. Delete Course With Enrollments ===");
             await DeleteCourseWithEnrollmentsAsync(dbContext, courseId: 4);
@@ -458,9 +458,12 @@ namespace OnlineLearningPlatform
         }
 
         // 13a. Unsafe delete: try removing a category that still has sub-categories and catch DbUpdateException
-        static async Task DeleteCategoryUnsafeAsync(PlatformDbContext dbContext, int categoryId)
+        static async Task DeleteCategoryUnsafeAsync(int categoryId)
         {
-            Category? category = await dbContext.Categories.FindAsync(categoryId);
+            // Use a fresh DbContext so previously tracked entities do not trigger a client-side sever error
+            using PlatformDbContext deleteContext = new PlatformDbContext();
+
+            Category? category = await deleteContext.Categories.FindAsync(categoryId);
             if (category is null)
             {
                 Console.WriteLine($"Category {categoryId} was not found.");
@@ -469,17 +472,14 @@ namespace OnlineLearningPlatform
 
             try
             {
-                dbContext.Categories.Remove(category);
-                await dbContext.SaveChangesAsync();
+                deleteContext.Categories.Remove(category);
+                await deleteContext.SaveChangesAsync();
                 Console.WriteLine($"Deleted Category '{category.Name}'.");
             }
             catch (DbUpdateException ex)
             {
                 Console.WriteLine($"DbUpdateException caught while deleting Category '{category.Name}':");
                 Console.WriteLine($"  {ex.InnerException?.Message ?? ex.Message}");
-
-                // Reset entity state so the failed delete is not re-attempted on later SaveChangesAsync calls
-                dbContext.Entry(category).State = EntityState.Unchanged;
             }
         }
 
